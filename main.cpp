@@ -89,7 +89,11 @@ void print(std::unordered_map<int, std::unordered_map<char, std::vector<int>>> c
 	for (auto const& [state, transition_function] : state_transition_table) {
 		std::cout << state << ": ";
 		for (auto const& [input, output_states] : transition_function) {
-			std::cout << input << ": [ ";
+			if (input == '\0') {
+				std::cout << static_cast<char>(238) << ": [ ";
+			} else {
+				std::cout << input << ": [ ";
+			}
 			for (int output_state : output_states) {
 				std::cout << output_state << ' ';
 			}
@@ -99,69 +103,187 @@ void print(std::unordered_map<int, std::unordered_map<char, std::vector<int>>> c
 	}
 }
 
-int main() {
+std::unordered_map<int, std::unordered_map<char, std::vector<int>>> union_tables(
+	std::unordered_map<int, std::unordered_map<char, std::vector<int>>> const& table1,
+	std::unordered_map<int, std::unordered_map<char, std::vector<int>>> const& table2
+) {
 	std::unordered_map<int, std::unordered_map<char, std::vector<int>>> state_transition_table {};
-	
-	// (a|b)b+c
-	state_transition_table[0]['a'].push_back(1);
-	state_transition_table[0]['b'].push_back(1);
-	state_transition_table[1]['b'].push_back(1);
-	state_transition_table[1]['b'].push_back(2);
-	state_transition_table[2]['c'].push_back(3);
 
-	print(state_transition_table);
+	int n = static_cast<int>(table1.size() + 1);
+	int m = static_cast<int>(table2.size() + 1);
 
-	//int start_state = 0;
-	//int final_state = static_cast<int>(state_transition_table.size());
-
-	//std::cout << "start_state : " << start_state << '\n';
-	//std::cout << "final_state : " << final_state << '\n';
-
-	std::cout << std::boolalpha << dfs("abc", 0, 0, state_transition_table) << '\n';
-	std::cout << std::boolalpha << dfs("bc", 0, 0, state_transition_table) << '\n';
-	std::cout << std::boolalpha << dfs("bbc", 0, 0, state_transition_table) << '\n';
-	std::cout << std::boolalpha << dfs("abbcc", 0, 0, state_transition_table) << '\n';
-	std::cout << std::boolalpha << dfs("abbc", 0, 0, state_transition_table) << '\n';
-	std::cout << std::boolalpha << dfs("abbbbbbc", 0, 0, state_transition_table) << '\n';
-	std::cout << std::boolalpha << dfs("", 0, 0, state_transition_table) << '\n';
-	std::cout << '\n';
-
-	state_transition_table = parse_regex("abc");
-
-	state_transition_table.clear();
-
-	// a
 	state_transition_table[0]['\0'].push_back(1);
-	state_transition_table[1]['a'].push_back(2);
-	state_transition_table[2]['\0'].push_back(3);
+	state_transition_table[0]['\0'].push_back(n + 1);
 
-	print(state_transition_table);
+	// function for copying states but incremented?
+	for (auto const& [state, transition_function] : table1) {
+		for (auto const& [input, output_states] : transition_function) {
+			for (int output_state : output_states) {
+				state_transition_table[1 + state][input].push_back(1 + output_state);
+			}
+		}
+	}
 
-	//int start_state = 0;
-	//int final_state = static_cast<int>(state_transition_table.size());
+	for (auto const& [state, transition_function] : table2) {
+		for (auto const& [input, output_states] : transition_function) {
+			for (int output_state : output_states) {
+				state_transition_table[n + 1 + state][input].push_back(n + 1 + output_state);
+			}
+		}
+	}
 
-	std::cout << std::boolalpha << dfs("a", 0, 0, state_transition_table) << '\n';
-	std::cout << std::boolalpha << dfs("ab", 0, 0, state_transition_table) << '\n';
-	std::cout << std::boolalpha << dfs("aa", 0, 0, state_transition_table) << '\n';
-	std::cout << std::boolalpha << dfs("", 0, 0, state_transition_table) << '\n';
-	std::cout << '\n';
+	state_transition_table[n]['\0'].push_back(n + m + 1);
+	state_transition_table[n + m]['\0'].push_back(n + m + 1);
 
-	// "" empty expression test
-	state_transition_table.clear();
+	return state_transition_table;
+}
+
+std::unordered_map<int, std::unordered_map<char, std::vector<int>>> concatenate_tables(
+	std::unordered_map<int, std::unordered_map<char, std::vector<int>>> const& table1,
+	std::unordered_map<int, std::unordered_map<char, std::vector<int>>> const& table2
+) {
+	std::unordered_map<int, std::unordered_map<char, std::vector<int>>> state_transition_table {table1};
+
+ 	int n = static_cast<int>(table1.size() + 1);
+	for (auto const& [state, transition_function] : table2) {
+		for (auto const& [input, output_states] : transition_function) {
+			for (int output_state : output_states) {
+				state_transition_table[n - 1 + state][input].push_back(n - 1 + output_state);
+			}
+		}
+	}
+
+	return state_transition_table;
+}
+
+std::unordered_map<int, std::unordered_map<char, std::vector<int>>> kleene_star_table(
+	std::unordered_map<int, std::unordered_map<char, std::vector<int>>> const& table
+) {
+	std::unordered_map<int, std::unordered_map<char, std::vector<int>>> state_transition_table {};
+
+	int n = static_cast<int>(table.size() + 1);
+
 	state_transition_table[0]['\0'].push_back(1);
+	state_transition_table[0]['\0'].push_back(n + 1);
 
-	print(state_transition_table);
+	for (auto const& [state, transition_function] : table) {
+		for (auto const& [input, output_states] : transition_function) {
+			for (int output_state : output_states) {
+				state_transition_table[1 + state][input].push_back(1 + output_state);
+			}
+		}
+	}
 
-	std::cout << std::boolalpha << dfs("", 0, 0, state_transition_table) << '\n';
-	std::cout << std::boolalpha << dfs("a", 0, 0, state_transition_table) << '\n';
-	std::cout << '\n';
+	state_transition_table[n]['\0'].push_back(1);
+	state_transition_table[n]['\0'].push_back(n + 1);
 
-	// "" empty table test
-	state_transition_table.clear();
+	return state_transition_table;
+}
 
-	print(state_transition_table);
+int main() {
+	//std::unordered_map<int, std::unordered_map<char, std::vector<int>>> state_transition_table {};
+	//
+	//// (a|b)b+c
+	//state_transition_table[0]['a'].push_back(1);
+	//state_transition_table[0]['b'].push_back(1);
+	//state_transition_table[1]['b'].push_back(1);
+	//state_transition_table[1]['b'].push_back(2);
+	//state_transition_table[2]['c'].push_back(3);
 
-	std::cout << std::boolalpha << dfs("", 0, 0, state_transition_table) << '\n';
-	std::cout << std::boolalpha << dfs("a", 0, 0, state_transition_table) << '\n';
-	std::cout << '\n';
+	//print(state_transition_table);
+
+	////int start_state = 0;
+	////int final_state = static_cast<int>(state_transition_table.size());
+
+	////std::cout << "start_state : " << start_state << '\n';
+	////std::cout << "final_state : " << final_state << '\n';
+
+	//std::cout << std::boolalpha << dfs("abc", 0, 0, state_transition_table) << '\n';
+	//std::cout << std::boolalpha << dfs("bc", 0, 0, state_transition_table) << '\n';
+	//std::cout << std::boolalpha << dfs("bbc", 0, 0, state_transition_table) << '\n';
+	//std::cout << std::boolalpha << dfs("abbcc", 0, 0, state_transition_table) << '\n';
+	//std::cout << std::boolalpha << dfs("abbc", 0, 0, state_transition_table) << '\n';
+	//std::cout << std::boolalpha << dfs("abbbbbbc", 0, 0, state_transition_table) << '\n';
+	//std::cout << std::boolalpha << dfs("", 0, 0, state_transition_table) << '\n';
+	//std::cout << '\n';
+
+	//state_transition_table = parse_regex("abc");
+
+	//state_transition_table.clear();
+
+	//// a
+	//state_transition_table[0]['\0'].push_back(1);
+	//state_transition_table[1]['a'].push_back(2);
+	//state_transition_table[2]['\0'].push_back(3);
+
+	//print(state_transition_table);
+
+	////int start_state = 0;
+	////int final_state = static_cast<int>(state_transition_table.size());
+
+	//std::cout << std::boolalpha << dfs("a", 0, 0, state_transition_table) << '\n';
+	//std::cout << std::boolalpha << dfs("ab", 0, 0, state_transition_table) << '\n';
+	//std::cout << std::boolalpha << dfs("aa", 0, 0, state_transition_table) << '\n';
+	//std::cout << std::boolalpha << dfs("", 0, 0, state_transition_table) << '\n';
+	//std::cout << '\n';
+
+	//// "" empty expression test
+	//state_transition_table.clear();
+	//state_transition_table[0]['\0'].push_back(1);
+
+	//print(state_transition_table);
+
+	//std::cout << std::boolalpha << dfs("", 0, 0, state_transition_table) << '\n';
+	//std::cout << std::boolalpha << dfs("a", 0, 0, state_transition_table) << '\n';
+	//std::cout << '\n';
+
+	//// "" empty table test
+	//state_transition_table.clear();
+
+	//print(state_transition_table);
+
+	//std::cout << std::boolalpha << dfs("", 0, 0, state_transition_table) << '\n';
+	//std::cout << std::boolalpha << dfs("a", 0, 0, state_transition_table) << '\n';
+	//std::cout << '\n';
+
+
+	std::unordered_map<int, std::unordered_map<char, std::vector<int>>> table_a = {};
+	table_a[0]['a'].push_back(1);
+
+	std::unordered_map<int, std::unordered_map<char, std::vector<int>>> table_b = {};
+	table_b[0]['b'].push_back(1);
+
+	std::unordered_map<int, std::unordered_map<char, std::vector<int>>> concatenation_table_result = concatenate_tables(table_a, table_b);
+	print(concatenation_table_result);
+
+	std::cout << std::boolalpha << dfs("ab", 0, 0, concatenation_table_result) << '\n';
+
+	std::unordered_map<int, std::unordered_map<char, std::vector<int>>> union_table_result = union_tables(table_a, table_b);
+	print(union_table_result);
+
+	std::cout << std::boolalpha << dfs("a", 0, 0, union_table_result) << '\n';
+	std::cout << std::boolalpha << dfs("b", 0, 0, union_table_result) << '\n';
+	std::cout << std::boolalpha << dfs("ab", 0, 0, union_table_result) << '\n';
+
+	std::unordered_map<int, std::unordered_map<char, std::vector<int>>> table_c = {};
+	table_c[0]['c'].push_back(1);
+
+	// (a|b)|c
+	union_table_result = union_tables(union_table_result, table_c);
+	print(union_table_result);
+
+	std::cout << std::boolalpha << dfs("a", 0, 0, union_table_result) << '\n';
+	std::cout << std::boolalpha << dfs("b", 0, 0, union_table_result) << '\n';
+	std::cout << std::boolalpha << dfs("c", 0, 0, union_table_result) << '\n';
+	std::cout << std::boolalpha << dfs("abc", 0, 0, union_table_result) << '\n';
+
+	// a*
+	std::unordered_map<int, std::unordered_map<char, std::vector<int>>> kleene_star_table_result {kleene_star_table(table_a)};
+	print(kleene_star_table_result);
+
+	std::cout << std::boolalpha << dfs("a", 0, 0, kleene_star_table_result) << '\n';
+	std::cout << std::boolalpha << dfs("aa", 0, 0, kleene_star_table_result) << '\n';
+	std::cout << std::boolalpha << dfs("aaa", 0, 0, kleene_star_table_result) << '\n';
+	std::cout << std::boolalpha << dfs("aab", 0, 0, kleene_star_table_result) << '\n';
+	std::cout << std::boolalpha << dfs("b", 0, 0, kleene_star_table_result) << '\n';
 }
